@@ -48,11 +48,20 @@ test('steer, earn a player, survive the handoff and finish the run', async ({ pa
   });
   const players = page.locator('#hud-players');
   await expect(players).toHaveText('1');
-  for (const id of ['hud-score', 'hud-level', 'hud-best', 'hud-players', 'btn-pause'])
-    await expect(page.locator('#' + id)).toBeInViewport({ ratio: 1 });
+  const { width, height } = page.viewportSize()!;
+  let previousRight = 0;
+  for (const id of ['hud-score', 'hud-level', 'hud-best', 'hud-players', 'btn-pause']) {
+    const readout = page.locator('#' + id);
+    await expect(readout).toBeVisible();
+    const box = (await readout.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(previousRight);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    previousRight = box.x + box.width;
+  }
 
   const startX = await page.evaluate(() => window.sim.ballX);
-  const { width, height } = page.viewportSize()!;
   if (!isMobile) {
     await page.keyboard.down('ArrowRight');
     try { await page.waitForFunction(x => window.sim.ballX > x + 5, startX); }
@@ -148,5 +157,6 @@ test('render visible cast shadows and preserve the graphics setting', async ({ p
   expect(pixels.darker).toBeGreaterThan(12);
   expect(pixels.drawCalls).toBeGreaterThan(1);
   await info.attach('Shadow measurement', { body: JSON.stringify(pixels), contentType: 'application/json' });
+  await expect(page.locator('#hud')).toHaveCSS('opacity', '1');
   await info.attach('Playfield', { body: await page.screenshot(), contentType: 'image/png' });
 });

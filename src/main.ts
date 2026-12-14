@@ -241,7 +241,8 @@ function flash(kind: 'gold' | 'red') {
 }
 
 let bannerTimer = 0;
-function showBanner(title: string, sub = '') {
+function showBanner(title: string, sub = '', handoff = false) {
+  banner.classList.toggle('handoff', handoff);
   banner.querySelector('strong')!.textContent = title;
   banner.querySelector('span')!.textContent = sub;
   banner.classList.remove('show');
@@ -381,7 +382,9 @@ function layout() {
   layoutDirty = true;
   const probe = getComputedStyle($('#safe-probe'));
   const safeBottom = parseFloat(probe.paddingBottom) || 0;
-  renderer.setInsets(hud.getBoundingClientRect().bottom, safeBottom);
+  const hudBottom = hud.getBoundingClientRect().bottom;
+  banner.style.setProperty('--hud-bottom', `${hudBottom}px`);
+  renderer.setInsets(hudBottom, safeBottom);
 }
 new ResizeObserver(layout).observe(document.documentElement);
 window.addEventListener('orientationchange', () => setTimeout(layout, 300));
@@ -435,7 +438,7 @@ function frame(now: number) {
       hudPlayers.textContent = String(sim.players);
       renderer.split(ev.x, ev.y, ev.color);
       sound.crack();
-      showBanner('Next player', 'Shield active for 2 seconds');
+      showBanner('Next player', 'Shield active for 2 seconds', true);
     } else if (ev.type === 'level') {
       hudPlayers.textContent = String(sim.players);
       sound.levelUp();
