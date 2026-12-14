@@ -36,6 +36,7 @@ Steer the ball left and right to dodge the falling bricks. Your score is the num
 
 ### Learn the drop
 
+- Start with one player. Reaching levels 5, 10, 15 and each later multiple of five earns an extra. **Players** in the HUD includes the ball you are steering. A hit uses one player. If another is available, you keep your position, score and level. A ring around the ball shows two seconds of protection while you steer away.
 - Every **20 seconds** the level goes up: bricks fall faster and waves get bigger. The bar under the HUD shows progress to the next level.
 - From **level 3**, each brick gets its own speed *and its own size*, and both spreads widen every level.
 - **Read the bricks:** taller, hotter-coloured, brighter bricks with long streaks are the fast ones. Bluer bricks are slower than average.
@@ -77,7 +78,7 @@ The spot under a cracked brick is safe now but won't be in a second, and the gap
 - For full-screen play, use **Share → Add to Home Screen** (iOS) or **Install app** (Android/Chrome).
 - After the first visit it also works **offline**, without music.
 - An installed copy **updates itself**. It checks for a new version whenever you open or return to it, installs it in the background and switches over the next time you're on the main menu, never mid-game. A short "Updated" banner confirms it.
-- The game is built for portrait. In landscape it still works, but you'll see a hint to rotate.
+- Play in portrait or landscape. The camera fits the shaft below the HUD when you rotate the phone.
 
 ---
 
@@ -115,7 +116,7 @@ Settings, the top-5 leaderboard and your last-used name are saved in your browse
 - **No safe spots:** bricks cover the walls, and staying still draws an aimed brick
 
 **3D graphics**
-- Rounded, lit bricks that wobble slightly as they fall, with shadows cast on the original brick wall
+- Textured bricks cast filtered shadows on the relief-mapped wall. The glazed ball and overhead light illuminate nearby surfaces with distance falloff. High and Medium use dynamic shadow maps.
 - Bricks vary in size and weight from level 3, and a wide brick is deep as well as broad, so its heft reads from any angle
 - A glossy ball that rolls as it moves, with a glow, a light that follows it and a motion trail
 - Debris explosion and screen shake on a crash; sparks on close calls
@@ -130,9 +131,9 @@ Settings, the top-5 leaderboard and your last-used name are saved in your browse
 
 **Interface**
 - Title screen with the game running in the background, plus pause, settings, top scores and game-over screens
-- HUD with score, level, best score and a level-progress bar
+- HUD with score, level, best score, remaining players and a level-progress bar
 - Level-up banners that explain new mechanics when they kick in
-- Your score is saved the moment you die, and you can edit your name afterwards
+- Qualifying scores are saved when your last player is lost, and you can edit your name afterwards
 - A short delay before **Play again** works, so a panicked tap doesn't restart instantly
 - Installed copies update themselves, only between games
 - Large touch targets, keyboard focus outlines, iPhone notch and home-bar spacing, and support for the system "reduce motion" setting
@@ -143,7 +144,7 @@ Settings, the top-5 leaderboard and your last-used name are saved in your browse
 
 ## Performance
 
-Measured in Comet (Chromium) on a Mac with a 120 Hz display:
+Earlier measurements in Comet (Chromium) on a Mac with a 120 Hz display, before the lighting and shadow update:
 
 | Scenario | Frame rate | Draw calls |
 |----------|-----------|------------|
@@ -173,6 +174,19 @@ npm run build        # type-check + production build into dist/
 npm run preview      # serve the production build locally
 npm run camera-check # verify the playfield fits every screen shape
 ```
+
+### Gameplay and graphics test platform
+
+`npm test` runs the camera and simulation checks, builds the game and opens it in five Playwright profiles. Desktop Chromium uses keyboard and mouse. Android Chromium and iPhone WebKit each run in portrait and landscape with touch input. Android uses an injected native swipe. The WebKit test uses a native tap and replays movement through the captured touch pointer. These profiles run on the host computer.
+
+```bash
+npx playwright install chromium webkit  # once after npm ci
+npm test                               # run the full suite
+npm run test:ui                        # choose profiles and replay test steps
+npm run test:report                    # open the latest HTML report
+```
+
+The report includes playfield and shield screenshots and a pixel measurement from rendering the same frame with shadows enabled and disabled. Tests cover steering, milestone awards, protected handoffs, pause and resume, final scoring, settings persistence and HUD visibility. For hands-on testing, run `npm run dev` and open its Network URL on a phone on the same network. Append `?level=5` to start with a reserve player.
 
 <details>
 <summary><b>The viewing angle, and what it costs</b></summary>

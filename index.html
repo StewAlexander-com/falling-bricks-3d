@@ -30,6 +30,7 @@
       <div class="stat"><span class="lbl">Score</span><span id="hud-score" class="val">0</span></div>
       <div class="stat"><span class="lbl">Level</span><span id="hud-level" class="val">1</span></div>
       <div class="stat"><span class="lbl">Best</span><span id="hud-best" class="val">0</span></div>
+      <div class="stat players" title="Players remaining, including the current player"><span class="lbl">Players</span><span id="hud-players" class="val">1</span></div>
       <button id="btn-pause" class="icon-btn" aria-label="Pause (Esc)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
       </button>
@@ -42,7 +43,7 @@
     <section id="screen-title" class="screen">
       <div class="panel">
         <h1 class="logo"><span>Falling</span><span>Bricks</span><em>3D</em></h1>
-        <p class="tagline">Dodge the bricks. Survive. Every 20 seconds the drop gets meaner.</p>
+        <p class="tagline">Dodge the bricks. Survive. Earn an extra player every five levels.</p>
         <button id="btn-play" class="btn primary big">Play</button>
         <div class="row">
           <button class="btn" data-open="scores">Top scores</button>
@@ -112,8 +113,6 @@
         <button class="btn primary" data-back data-autofocus>Done</button>
       </div>
     </section>
-
-    <div id="rotate-hint" aria-hidden="true">Turn your phone upright for the best view</div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

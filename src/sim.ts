@@ -26,6 +26,7 @@ export interface Brick {
 
 export type SimEvent =
   | { type: 'level'; level: number; tierUp: boolean }
+  | { type: 'respawn'; x: number; y: number; color: RGB }
   | { type: 'wave' }
   | { type: 'formation'; name: string }
   | { type: 'split'; x: number; y: number; color: RGB }
@@ -141,6 +142,9 @@ export class Sim {
   ballX = C.FIELD_W / 2;
   /** Horizontal velocity of the ball this step, for the rolling animation. */
   ballVX = 0;
+  players = 1;
+  shieldTime = 0;
+  private lastBallX = this.ballX;
   score = 0;
   level = 1;
   t = 0;
@@ -171,6 +175,9 @@ export class Sim {
     this.ballVX = 0;
     const start = mode === 'demo' ? 5 : this.startLevel;
     this.level = start;
+    this.lastBallX = this.ballX;
+    this.players = mode === 'play' ? 1 + Math.floor(start / C.EXTRA_PLAYER_INTERVAL) : 1;
+    this.shieldTime = 0;
     this.score = mode === 'demo' ? 0 : (start - 1) * C.SCORE_PER_LEVEL;
     this.t = 0;
     this.lastMilestone = mode === 'demo' ? 0 : start - 1;
@@ -193,13 +200,15 @@ export class Sim {
   }
 
   update(dt: number) {
+    if (dt <= 0) return;
     const steps = Math.max(1, Math.ceil(dt / C.SIM_MAX_STEP));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) this.step(h);
+    this.ballVX = (this.ballX - this.lastBallX) / dt;
+    this.lastBallX = this.ballX;
   }
 
   private step(dt: number) {
-    const prevX = this.ballX;
     this.t += dt;
 
     if (this.mode === 'dead') {
@@ -208,6 +217,7 @@ export class Sim {
     }
 
     if (this.mode === 'play') {
+      this.shieldTime = Math.max(0, this.shieldTime - dt);
       this.score += dt;
       this.checkMilestone();
       this.trackCamping(dt);
@@ -228,6 +238,20 @@ export class Sim {
       }
       if (this.mode !== 'play') continue;
       if (this.collides(b)) {
+        // The shield absorbs contact, so a brick already crossing the player
+        // cannot still be touching them when protection expires.
+        if (this.shieldTime > 0) {
+          this.bricks.splice(i, 1);
+          continue;
+        }
+        this.players--;
+        if (this.players > 0) {
+          this.bricks.splice(i, 1);
+          this.shieldTime = C.RESPAWN_SHIELD_SECONDS;
+          this.campT = 0;
+          this.events.push({ type: 'respawn', x: this.ballX, y: C.BALL_Y, color: b.color });
+          continue;
+        }
         this.mode = 'dead';
         this.events.push({ type: 'death', x: this.ballX, y: C.BALL_Y, color: b.color });
         return;
@@ -243,8 +267,6 @@ export class Sim {
       this.generateWave();
       this.events.push({ type: 'wave' });
     }
-
-    this.ballVX = (this.ballX - prevX) / dt;
   }
 
   private moveSideways(b: Brick, dt: number) {
@@ -303,6 +325,7 @@ export class Sim {
     this.lastMilestone = current;
     this.boost *= C.MILESTONE_BOOST;
     this.level += 1;
+    if (this.level % C.EXTRA_PLAYER_INTERVAL === 0) this.players++;
     this.events.push({ type: 'level', level: this.level, tierUp: this.tier > prevTier });
   }
 

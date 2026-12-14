@@ -15,6 +15,7 @@ const hud = $('#hud');
 const hudScore = $('#hud-score');
 const hudLevel = $('#hud-level');
 const hudBest = $('#hud-best');
+const hudPlayers = $('#hud-players');
 const hudProgress = $('#hud-progress i');
 const banner = $('#banner');
 const flashEl = $('#flash');
@@ -27,7 +28,7 @@ const sim = new Sim();
 const requested = params.get('mode') as Variant | null;
 sim.variant = requested && VARIANTS.includes(requested) ? requested : 'split';
 sim.autopilot = params.has('bot');
-sim.startLevel = Math.max(1, Math.min(30, Number(params.get('level')) || 1));
+sim.startLevel = Math.max(1, Math.min(30, Math.floor(Number(params.get('level'))) || 1));
 const sound = new Sound();
 sound.musicOn = settings.music;
 sound.sfxOn = settings.sfx;
@@ -117,6 +118,8 @@ function startGame() {
   shownScore = shownLevel = -1;
   targetX = sim.ballX;
   hudBest.textContent = `${best}`;
+  hudPlayers.textContent = String(sim.players);
+  banner.classList.remove('show');
   hud.classList.remove('is-hidden');
   showScreen(null);
   state = 'playing';
@@ -170,6 +173,8 @@ function toTitle() {
 
 function onDeath(x: number, y: number, color: [number, number, number]) {
   state = 'dying';
+  hudPlayers.textContent = '0';
+  banner.classList.remove('show');
   renderer.death(x, y, color);
   sound.death();
   sound.stopMusic();
@@ -236,7 +241,8 @@ function flash(kind: 'gold' | 'red') {
 }
 
 let bannerTimer = 0;
-function showBanner(title: string, sub = '') {
+function showBanner(title: string, sub = '', handoff = false) {
+  banner.classList.toggle('handoff', handoff);
   banner.querySelector('strong')!.textContent = title;
   banner.querySelector('span')!.textContent = sub;
   banner.classList.remove('show');
@@ -332,7 +338,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (e.pointerId !== dragId) return;
   // Relative drag: the thumb can sit anywhere, so it never hides the ball.
   const events = e.getCoalescedEvents?.() ?? [e];
-  const x = events[events.length - 1].clientX;
+  const x = events.at(-1)?.clientX ?? e.clientX;
   targetX += (x - dragLastX) * renderer.simUnitsPerPx * C.TOUCH_SENSITIVITY;
   targetX = Math.min(C.FIELD_W - C.BALL_RADIUS, Math.max(C.BALL_RADIUS, targetX));
   dragLastX = x;
@@ -376,7 +382,9 @@ function layout() {
   layoutDirty = true;
   const probe = getComputedStyle($('#safe-probe'));
   const safeBottom = parseFloat(probe.paddingBottom) || 0;
-  renderer.setInsets(hud.getBoundingClientRect().bottom, safeBottom);
+  const hudBottom = hud.getBoundingClientRect().bottom;
+  banner.style.setProperty('--hud-bottom', `${hudBottom}px`);
+  renderer.setInsets(hudBottom, safeBottom);
 }
 new ResizeObserver(layout).observe(document.documentElement);
 window.addEventListener('orientationchange', () => setTimeout(layout, 300));
@@ -426,11 +434,17 @@ function frame(now: number) {
 
   for (const ev of sim.events) {
     if (ev.type === 'death') onDeath(ev.x, ev.y, ev.color);
-    else if (ev.type === 'level') {
+    else if (ev.type === 'respawn') {
+      hudPlayers.textContent = String(sim.players);
+      renderer.split(ev.x, ev.y, ev.color);
+      sound.crack();
+      showBanner('Next player', 'Shield active for 2 seconds', true);
+    } else if (ev.type === 'level') {
+      hudPlayers.textContent = String(sim.players);
       sound.levelUp();
       renderer.levelUp();
       flash('gold');
-      showBanner(`Level ${ev.level}`, levelTip(ev.level, ev.tierUp));
+      showBanner(`Level ${ev.level}`, ev.level % C.EXTRA_PLAYER_INTERVAL === 0 ? 'Extra player earned' : levelTip(ev.level, ev.tierUp));
     } else if (ev.type === 'split') {
       renderer.split(ev.x, ev.y, ev.color);
       if (state === 'playing') sound.crack();

@@ -14,8 +14,8 @@ const WALL_Z = -34;
 const GRAVITY = -1100;
 
 const QUALITY: Record<Quality, { dpr: number; shadow: number }> = {
-  high: { dpr: 2, shadow: 1024 },
-  medium: { dpr: 1.5, shadow: 512 },
+  high: { dpr: 2, shadow: 2048 },
+  medium: { dpr: 1.5, shadow: 1024 },
   low: { dpr: 1, shadow: 0 },
 };
 
@@ -38,6 +38,24 @@ function ballTexture() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// A repeatable fine-grain height field breaks up highlights on the cast bricks.
+function brickGrain() {
+  const size = 64;
+  const pixels = new Uint8Array(size * size);
+  let seed = 17;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const texture = new THREE.DataTexture(pixels, size, size, THREE.RedFormat);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function glowTexture() {
@@ -84,6 +102,7 @@ export class Renderer {
   private bricks: THREE.InstancedMesh;
   private streaks: THREE.InstancedMesh;
   private ball: THREE.Mesh;
+  private shield: THREE.Mesh;
   private ballGlow: THREE.Sprite;
   private ballLight: THREE.PointLight;
   private trail: THREE.Mesh[] = [];
@@ -156,8 +175,9 @@ export class Renderer {
     sc.bottom = -C.FIELD_H / 2 - 160;
     sc.near = 1000;
     sc.far = 2400;
-    this.key.shadow.bias = -0.0008;
-    this.key.shadow.normalBias = 1.5;
+    this.key.shadow.bias = -0.00025;
+    this.key.shadow.normalBias = 0.6;
+    this.key.shadow.radius = 2;
     this.scene.add(this.key, this.key.target);
 
     // The camera looks up the shaft, so the underside is the second face of a
@@ -175,17 +195,20 @@ export class Renderer {
     // A small radius keeps most of the face flat; at 4.5 the bevel ate enough
     // of a 22-unit brick that it read as a pill rather than a block.
     const brickGeo = new RoundedBoxGeometry(C.BRICK_W, C.BRICK_H, C.BRICK_DEPTH, 3, 2.4);
-    const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.46, metalness: 0 });
+    const brickMat = new THREE.MeshStandardMaterial({
+      roughness: 0.59, metalness: 0.04, bumpMap: brickGrain(), bumpScale: 0.55,
+    });
     // Bricks are partly self-lit by their own instance colour, so hot (fast)
     // bricks, whose colour is boosted above 1, glow and stay readable on the dark wall.
     brickMat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 0.15;',
+        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 0.08;',
       );
     };
     this.bricks = new THREE.InstancedMesh(brickGeo, brickMat, MAX_BRICKS);
     this.bricks.castShadow = true;
+    this.bricks.receiveShadow = true;
     this.bricks.frustumCulled = false;
     this.bricks.setColorAt(0, this.col.set(1, 1, 1));
     this.bricks.count = 0;
@@ -205,7 +228,8 @@ export class Renderer {
 
     this.ball = new THREE.Mesh(
       new THREE.SphereGeometry(C.BALL_RADIUS, 40, 24),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
+        clearcoat: 0.85, clearcoatRoughness: 0.16,
         map: ballTexture(),
         roughness: 0.16,
         metalness: 0.25,
@@ -214,8 +238,16 @@ export class Renderer {
       }),
     );
     this.ball.castShadow = true;
+    this.ball.receiveShadow = true;
     this.ball.position.set(0, C.BALL_Y, 0);
     this.scene.add(this.ball);
+
+    this.shield = new THREE.Mesh(
+      new THREE.TorusGeometry(C.BALL_RADIUS + 6, 1.6, 8, 48),
+      new THREE.MeshBasicMaterial({ color: '#82ffe4' }),
+    );
+    this.shield.visible = false;
+    this.scene.add(this.shield);
 
     this.ballGlow = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -230,7 +262,7 @@ export class Renderer {
     this.ballGlow.scale.setScalar(C.BALL_RADIUS * 6);
     this.scene.add(this.ballGlow);
 
-    this.ballLight = new THREE.PointLight('#4b8dff', 3, 340, 0);
+    this.ballLight = new THREE.PointLight('#75aeff', 4200, 260, 2);
     this.scene.add(this.ballLight);
 
     const trailGeo = new THREE.SphereGeometry(C.BALL_RADIUS, 16, 12);
@@ -278,14 +310,14 @@ export class Renderer {
 
     const wall = new THREE.Mesh(
       new THREE.PlaneGeometry(wallW, wallH),
-      new THREE.MeshStandardMaterial({ map: tex, color: '#c4ccff', roughness: 0.9, metalness: 0, emissive: '#0c1030' }),
+      new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 3.5, color: '#c4ccff', roughness: 0.93, metalness: 0 }),
     );
     wall.position.set(0, C.FIELD_H / 2, WALL_Z);
     wall.receiveShadow = true;
     this.scene.add(wall);
 
     // Cool wash from the top of the shaft, where the bricks come from.
-    const topLight = new THREE.PointLight('#7a6bff', 2.2, 900, 0);
+    const topLight = new THREE.PointLight('#a6bcff', 94000, 950, 2);
     topLight.position.set(0, C.FIELD_H + 60, 120);
     this.scene.add(topLight);
 
@@ -301,6 +333,7 @@ export class Renderer {
     for (const side of [-1, 1]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(6, railH, 18), railMat);
       rail.position.set(side * (C.FIELD_W / 2 + 5), (VIEW_TOP + VIEW_BOTTOM) / 2, -6);
+      rail.castShadow = true;
       rail.receiveShadow = true;
       this.scene.add(rail);
     }
@@ -481,8 +514,8 @@ export class Renderer {
     this.updateParts(dt);
 
     this.flash = Math.max(0, this.flash - dt * 3);
-    this.hemi.intensity = 0.9 + this.flash * 0.5;
-    this.ballLight.intensity = 3 + this.flash * 4;
+    this.hemi.intensity = 0.55 + this.flash * 0.4;
+    this.ballLight.intensity = 4200 + this.flash * 5600;
 
     this.shake = Math.max(0, this.shake - dt * 40);
     this.camera.position.set(
@@ -542,6 +575,9 @@ export class Renderer {
     this.ball.position.set(x, C.BALL_Y, 0);
     this.ball.rotation.set(0.35, 0, this.ballSpin);
     this.ballGlow.position.set(x, C.BALL_Y, -8);
+    this.shield.position.set(x, C.BALL_Y, 3);
+    this.shield.visible = sim.shieldTime > 0;
+    this.shield.scale.setScalar(1 + 0.18 * sim.shieldTime / C.RESPAWN_SHIELD_SECONDS);
     this.ballLight.position.set(x, C.BALL_Y + 10, 40);
 
     this.trailHist.unshift({ x, t: this.time });
