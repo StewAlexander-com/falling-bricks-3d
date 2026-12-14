@@ -25,7 +25,6 @@ html, body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -79,7 +78,7 @@ html, body {
   width: min(100%, 520px);
   padding: calc(var(--sat) + 8px) calc(var(--sar) + 10px) 8px calc(var(--sal) + 14px);
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   align-items: center;
   gap: 6px 14px;
   transition: opacity 0.25s;
@@ -107,6 +106,8 @@ html, body {
 .stat:nth-child(2) .val { color: var(--accent); }
 .stat:nth-child(3) { align-items: flex-end; }
 .stat:nth-child(3) .val { color: var(--muted); font-size: 20px; }
+.players { align-items: center; }
+.players .val { color: var(--good); }
 .val.bump { animation: bump 0.4s ease-out; }
 @keyframes bump { 30% { transform: scale(1.35); } }
 
@@ -185,10 +186,10 @@ html, body {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-items: safe center;
   padding: calc(var(--sat) + 16px) calc(var(--sar) + 16px) calc(var(--sab) + 16px) calc(var(--sal) + 16px);
   background: rgba(3, 4, 10, 0.35);
-  touch-action: manipulation;
+  touch-action: pan-y;
   overflow-y: auto;
 }
 #screen-title { background: linear-gradient(180deg, rgba(3, 4, 10, 0.15), rgba(3, 4, 10, 0.55)); }
@@ -376,21 +377,8 @@ h2 { margin: 0 0 4px; font-size: 30px; font-weight: 900; letter-spacing: 0.02em;
 
 /* ── Misc ────────────────────────────────────────────────────────────── */
 
-#rotate-hint {
-  position: fixed;
-  bottom: calc(var(--sab) + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.6);
-  color: var(--muted);
-  font-size: 12px;
-  pointer-events: none;
-  display: none;
-}
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  #rotate-hint { display: block; }
+  #hud { padding-top: max(4px, var(--sat)); padding-bottom: 3px; }
   .panel { padding: 14px 18px; gap: 8px; }
   .logo { font-size: 40px; }
   .btn.big { min-height: 50px; }

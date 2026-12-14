@@ -49,14 +49,16 @@ for (const [w, h] of SCREENS) {
     const camera = makeCamera(VIEW, w / h, ndcTop, ndcBot);
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     const v = new THREE.Vector3();
+    let depthOverflow = -Infinity;
     for (const c of corners) {
       v.copy(c).project(camera);
+      depthOverflow = Math.max(depthOverflow, Math.abs(v.z) - 1);
       minX = Math.min(minX, v.x);
       maxX = Math.max(maxX, v.x);
       minY = Math.min(minY, v.y);
       maxY = Math.max(maxY, v.y);
     }
-    const worst = Math.max(-1 - minX, maxX - 1, ndcBot - minY, maxY - ndcTop);
+    const worst = Math.max(depthOverflow, -1 - minX, maxX - 1, ndcBot - minY, maxY - ndcTop);
     if (worst > EPS) failures++;
     fits.push({ label: `${w}x${h} insets ${top}/${bottom}`, worst });
   }

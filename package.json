@@ -9,7 +9,10 @@
     "typecheck": "tsc",
     "playtest": "tsx scripts/playtest.ts",
     "camera-check": "tsx scripts/camera-check.ts",
-    "theme": "tsx scripts/readme-theme.ts"
+    "theme": "tsx scripts/readme-theme.ts",
+    "test": "npm run camera-check && tsx --test tests/simulation.test.ts && playwright test",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report"
   },
   "license": "GPL-3.0",
   "type": "module",
@@ -17,6 +20,8 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
     "@types/three": "^0.186.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

@@ -1,7 +1,6 @@
 // Camera placement for the playfield.
 //
-// The shaft is viewed from off the centre line and a little above, so a brick
-// shows a side face and a top face instead of reading as a flat rectangle.
+// The shaft is viewed from below the floor, so bricks show their undersides.
 // That makes the framing asymmetric, so fitting it has to be iterative: fit
 // the distance, slide the rig to re-centre what it sees, and repeat.
 
@@ -139,6 +138,10 @@ export function fitCamera(
     target.addScaledVector(up, ((b.maxY + b.minY) / 2 - (ndcTop + ndcBot) / 2) * halfH);
   }
   dist = fitDistance();
+  // A short landscape viewport can push the camera beyond its initial far
+  // plane. Include the shaft, back wall and camera shake in the depth range.
+  camera.far = Math.max(6000, dist + C.FIELD_H * 2);
+  camera.updateProjectionMatrix();
   bounds(dist);
   return target;
 }

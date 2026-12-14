@@ -24,6 +24,8 @@ export const BRICK_HEFT_DEPTH = 0.75;
 export const BRICK_HEFT_SPEED = 0.25;
 
 export const SCORE_PER_LEVEL = 20;
+export const EXTRA_PLAYER_INTERVAL = 5;
+export const RESPAWN_SHIELD_SECONDS = 2;
 
 const FPS = 60;
 export const SPEED_BASE = 2.2 * FPS;
